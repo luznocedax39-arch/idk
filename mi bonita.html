@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Penguin Pixel Adventure 🐧</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family:'Press Start 2P', cursive;
+    background:#000;
+    overflow:hidden;
+}
+
+#hud{
+    display:flex;
+    justify-content:space-around;
+    padding:8px;
+    font-size:12px;
+    color:white;
+    background:#000;
+}
+
+#game{
+    position:relative;
+    width:100%;
+    max-width:800px;
+    height:320px;
+    margin:auto;
+    overflow:hidden;
+    image-rendering:pixelated;
+}
+
+/* Fondos por nivel */
+.level1{ background:linear-gradient(#7ec8ff,#dff4ff); }
+.level2{ background:linear-gradient(#ffb3d9,#ffe6f2); }
+.level3{ background:linear-gradient(#baffc9,#eafff0); }
+.level4{ background:linear-gradient(#cbb3ff,#eee6ff); }
+.level5{ background:linear-gradient(#ffd6a5,#fff1d6); }
+
+#ground{
+    position:absolute;
+    bottom:0;
+    width:300%;
+    height:50px;
+    background:#fff;
+}
+
+#player{
+    position:absolute;
+    left:80px;
+    bottom:50px;
+    font-size:36px;
+}
+
+.obstacle{
+    position:absolute;
+    bottom:50px;
+    font-size:28px;
+}
+
+.platform{ bottom:120px; }
+
+.flag{ font-size:34px; }
+.hug{ font-size:36px; }
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+    <div>⭐ <span id="score">0</span></div>
+    <div>❤️ <span id="lives">3</span></div>
+    <div>NIVEL <span id="level">1</span></div>
+</div>
+
+<div id="game">
+    <div id="player">🐧</div>
+    <div id="ground"></div>
+</div>
+
+<!-- 🎵 Música -->
+<audio id="music" loop>
+    <source src="love-maze.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const game=document.getElementById("game");
+const player=document.getElementById("player");
+const scoreTxt=document.getElementById("score");
+const livesTxt=document.getElementById("lives");
+const levelTxt=document.getElementById("level");
+const music=document.getElementById("music");
+
+let x=80,y=50,vy=0,onGround=true;
+let score=0,lives=3;
+let level=localStorage.getItem("level")?parseInt(localStorage.getItem("level")):1;
+const maxLevels=5;
+
+const gravity=0.7;
+const jump=14;
+const speed=3;
+
+const keys={};
+let obstacles=[];
+
+const obstacleSets=[
+    ["🧊","❄️","💎"],
+    ["🌸","🍓","💖"],
+    ["🪵","🍄","🌿"],
+    ["⭐","⚡","🔥"],
+    ["🍪","🧁","🍬"]
+];
+
+document.addEventListener("keydown",e=>keys[e.code]=true);
+document.addEventListener("keyup",e=>keys[e.code]=false);
+
+// iniciar música
+document.body.addEventListener("click",()=>music.play(),{once:true});
+document.body.addEventListener("touchstart",()=>music.play(),{once:true});
+
+function resetPlayer(){
+    x=80;y=50;vy=0;onGround=true;
+}
+
+function saveProgress(){
+    localStorage.setItem("level",level);
+    localStorage.setItem("score",score);
+}
+
+function loadProgress(){
+    score=localStorage.getItem("score")?parseInt(localStorage.getItem("score")):0;
+}
+
+function createLevel(){
+    obstacles.forEach(o=>o.remove());
+    obstacles=[];
+    resetPlayer();
+
+    game.className="level"+level;
+    levelTxt.textContent=level;
+
+    const set=obstacleSets[(level-1)%obstacleSets.length];
+
+    for(let i=1;i<=10;i++){
+        const obs=document.createElement("div");
+        obs.className="obstacle";
+        obs.textContent=set[Math.floor(Math.random()*set.length)];
+        obs.style.left=(i*200)+"px";
+
+        if(Math.random()>0.6){
+            obs.classList.add("platform");
+        }
+
+        game.appendChild(obs);
+        obstacles.push(obs);
+    }
+
+    // 🏁 o 🫂 meta final
+    const goal=document.createElement("div");
+    goal.className="obstacle";
+
+    if(level===maxLevels){
+        goal.textContent="🐧🫂🐧";
+        goal.classList.add("hug");
+    }else{
+        goal.textContent="🏁";
+        goal.classList.add("flag");
+    }
+
+    goal.style.left=(10*200+120)+"px";
+    game.appendChild(goal);
+    obstacles.push(goal);
+}
+
+loadProgress();
+createLevel();
+
+function loop(){
+    if(keys["ArrowRight"]) x+=speed;
+    if(keys["ArrowLeft"]) x-=speed;
+
+    if((keys["Space"]||keys["ArrowUp"])&&onGround){
+        vy=jump;
+        onGround=false;
+    }
+
+    vy-=gravity;
+    y+=vy;
+
+    if(y<=50){y=50;vy=0;onGround=true;}
+
+    if(x>300){
+        x=300;
+        obstacles.forEach(o=>{
+            o.style.left=(o.offsetLeft-speed)+"px";
+        });
+    }
+
+    obstacles.forEach(o=>{
+        const ox=o.offsetLeft;
+
+        if(x+28>ox && x<ox+28 && y<=70){
+            if(o.textContent==="🏁"){
+                alert("🎉 muy bien mi amorr 💙");
+                level++;
+                saveProgress();
+                createLevel();
+            }
+            else if(o.textContent==="🐧🫂🐧"){
+                alert("💖 muy bien mi amorr\nSiempre juntos 🐧🫂🐧");
+                localStorage.clear();
+                level=1; score=0;
+                saveProgress();
+                createLevel();
+            }
+            else{
+                lives--;
+                livesTxt.textContent=lives;
+                resetPlayer();
+
+                if(lives<=0){
+                    alert("😂 que nub mi vida jsakjs");
+                    lives=3;
+                    livesTxt.textContent=lives;
+                    resetPlayer();
+                }
+            }
+        }
+
+        if(ox<0){
+            score++;
+            scoreTxt.textContent=score;
+            saveProgress();
+        }
+    });
+
+    if(x<0) x=0;
+
+    player.style.left=x+"px";
+    player.style.bottom=y+"px";
+
+    requestAnimationFrame(loop);
+}
+
+scoreTxt.textContent=score;
+livesTxt.textContent=lives;
+loop();
+</script>
+
+</body>
+</html>
